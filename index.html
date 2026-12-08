@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111d25"><title>The Rain Exchange</title>
+<style>
+:root{color-scheme:dark;--paper:#f3e5c5;--brass:#e7ad64;--mut:#bdc6bb;--edge:#53666a}*{box-sizing:border-box}body{margin:0;color:var(--paper);background:#101b21;font:17px/1.55 Georgia,serif}main{max-width:940px;margin:auto;padding:18px clamp(14px,4vw,44px) 50px}header,.strip,.controls,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header,.strip{font:12px/1.5 monospace;letter-spacing:.08em;color:var(--mut)}header{padding:5px 0 14px;border-bottom:1px solid var(--edge)}button{font:inherit;cursor:pointer;border:1px solid var(--edge);border-radius:4px;background:#1d3037;color:var(--paper);padding:9px 14px;text-align:left}button:hover,button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}header button,.controls button,.wires button{font:14px monospace}h1,h2,h3,p{margin:0}h1{font-size:clamp(42px,8vw,83px);line-height:1.05;letter-spacing:-.06em;font-weight:500}h2{font-size:clamp(28px,4vw,40px);line-height:1.13;font-weight:500}h3{font-size:20px}p{max-width:67ch;margin:12px 0;color:#e2e2d4}canvas{width:100%;height:auto;display:block;image-rendering:pixelated;border:1px solid var(--edge);border-radius:4px}.strip{padding:9px 0}.story{padding:22px 0}.choice{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}.choice button{padding:15px}.choice span{display:block;color:var(--mut);font-size:15px;margin-top:4px}.primary{background:var(--brass);border-color:var(--brass);color:#19252a;font-weight:bold}.wires{display:flex;gap:8px;margin:16px 0}.wires button{flex:1;text-align:center;min-height:50px}.controls{justify-content:flex-start}.note{font:14px/1.5 monospace;color:#a7d4ca;margin:12px 0}.slip{padding:14px 18px;background:#edddb5;color:#283034;border-left:6px solid #ce9761;font:16px/1.5 monospace;max-width:650px;margin:16px 0}details{border-top:1px solid var(--edge);margin-top:16px;padding-top:12px}summary{cursor:pointer;color:var(--mut)}li{margin:8px 0}button:disabled{opacity:.5}small{font:12px monospace;color:var(--mut)}@media(max-width:560px){.choice{grid-template-columns:1fr}.story{padding:16px 0}header{font-size:10px}.wires button{padding:8px 2px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style></head><body><main><header><span>NIGHT MAIL &nbsp;/&nbsp; ONBOARD TELEPHONE EXCHANGE</span><button id="sound">Sound off</button></header><div class="strip"><span id="station"></span><span id="clock"></span></div><canvas width="420" height="112" aria-label="Pixel landscape outside the night train"></canvas><article class="story" id="story"></article><div class="controls" id="buttons"></div><p class="note" role="status" id="msg"></p><details id="journal"><summary>Operator’s log</summary><ol id="entries"></ol></details></main>
+<script>
+'use strict';
+const stops=[
+ {name:'Tin Roof Halt',time:'23:41',opening:'Rain has found the screw hole above your chair. You put your tea glass under it. Two lamps come on together. Only one call will fit before the train leaves the wires behind.',calls:[
+ {who:'Mina · platform kitchen',line:'“Could you put me through to the guard? He knows my tiffin by the dent.”',to:'Rear guard',code:[2,0,1],talk:'“I counted the bowls,” Mina says. “Eight went into coach four. Nine came out empty.” The guard goes quiet. Then you hear his key turn. A boy under the last bunk asks if there is any more rice.',log:'The guard found a boy travelling alone. His name is Jo.'},
+ {who:'Dev · river gauge',line:'“Someone painted over the numbers. I can still read the old nail holes.”',to:'Bridge cabin',code:[0,2,1],talk:'Dev reads the river level off an iron post. The bridge keeper repeats it twice, then takes his boots down from their hook. In the pause before the line cuts, you hear him wake his dog.',log:'The bridge keeper marked the high water and took his dog uphill.'}]},
+ {name:'Paper Mill Siding',time:'00:16',opening:'An envelope flutters against your window and sticks there. On the platform a girl runs alongside the carriage, laughing at the rain. The lamps light again.',calls:[
+ {who:'Ira · waiting room',line:'“My sister can hear the mill whistle from her house. Tonight there wasn’t one.”',to:'Hill cottages',code:[1,2,0],talk:'Ira asks her sister to hang a white bedsheet over the balcony. “How will you see it in the dark?” her sister asks. “I won’t. The driver will.” A window high on the ridge turns white.',log:'A bedsheet marks the steps up to the hill cottages.'},
+ {who:'Benu · parcel van',line:'“There’s a handbell in here labelled broken. I’d like a second opinion.”',to:'Mill watchman',code:[2,1,0],talk:'Benu rings the bell down the telephone. The watchman laughs. “That’s the dinner bell. Broken means it won’t stop them eating.” He opens the mill gate and begins lifting the old platform lamps onto their hooks.',log:'The mill watchman opened the gate and lit the old siding.'}]},
+ {name:'Ferry Cut',time:'01:03',opening:'The wheels slow. Beyond the rain is a strip of black where the track ought to be. Your last pair of lamps flickers. One smells faintly of hot dust.',calls:[
+ {who:'Salim · ferry steps',line:'“We pulled the launch up for winter. Tell my daughter where I left the crank.”',to:'Boat shed',code:[1,0,2],talk:'His daughter knows exactly where the crank is. What she needed was to hear him say she could take the boat. The engine catches on the third turn. A little green lamp starts moving against the current.',log:'A ferry launch is coming for the low platform.'},
+ {who:'Uma · carriage two',line:'“The guard has a list of tickets. I have a list of people. They don’t match.”',to:'Driver’s cab',code:[0,1,2],talk:'Uma reads out names, nicknames, a baby described as “the one with the blue sock.” The driver copies them onto the back of his timetable. For the first time tonight he calls the coaches by their passengers.',log:'The driver has a headcount that includes unticketed passengers.'}]}];
+const arrows=['↑','→','↓','←'],names=['up','right','down','left'];
+const $=id=>document.getElementById(id);
+const fresh=()=>({phase:'title',picks:[],selected:0,dials:[0,0,0],ending:''});
+let s=fresh(),audio=null,mute=true,saveOK=true;
+try{const v=JSON.parse(localStorage.getItem('rain-exchange-v1'));if(v&&['choose','patch','heard','final','end'].includes(v.phase)&&Array.isArray(v.picks)&&v.picks.length<=3&&v.picks.every(n=>n===0||n===1)&&[0,1].includes(v.selected)&&Array.isArray(v.dials)&&v.dials.length===3&&v.dials.every(n=>Number.isInteger(n)&&n>=0&&n<4)&&(['final','end'].includes(v.phase)?v.picks.length===3:v.picks.length<3))s=v}catch{}
+function save(){try{localStorage.setItem('rain-exchange-v1',JSON.stringify(s))}catch{saveOK=false}}
+function tone(f=400){if(mute||!audio)return;const o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.045,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.19);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.2)}
+$('sound').onclick=()=>{try{audio??=new AudioContext();audio.resume();mute=!mute;$('sound').textContent=mute?'Sound off':'Sound on';tone(640)}catch{$('msg').textContent='Audio unavailable on this browser.'}};
+function node(tag,str,cls){let el=document.createElement(tag);if(str)el.textContent=str;if(cls)el.className=cls;return el}
+function button(host,label,fn,cls){const b=node('button',label,cls);b.onclick=fn;host.append(b);return b}
+function change(phase){s.phase=phase;save();render()}
+function render(){
+ const i=Math.min(s.picks.length,2),stop=stops[i],call=stop.calls[s.selected],a=$('story'),b=$('buttons');
+ a.replaceChildren();b.replaceChildren();$('msg').textContent=saveOK?'':'Progress is available for this session only.';
+ $('station').textContent=s.phase==='title'?'BOARDING / LINE 07':s.picks.length===3?'TERMINUS / FLOOD PLAIN':stop.name.toUpperCase();
+ $('clock').textContent=s.picks.length===3?'03:52':stop.time;
+ const log=s.picks.map((v,j)=>stops[j].calls[v].log);if(s.phase==='heard')log.push(call.log);
+ $('entries').replaceChildren(...(log.length?log:['No calls logged yet.']).map(l=>node('li',l)));
+ draw();
+ function title(t){a.append(node('h2',t))}function para(t){a.append(node('p',t))}
+ if(s.phase==='title'){
+ a.append(node('h1','The Rain Exchange'));para('On the last mail train across the flood plain, six people are trying to get through. Your switchboard has time for three calls.');button(b,'Take the night shift',()=>change('choose'),'primary');
+ }else if(s.phase==='choose'){
+ title(stop.name);para(stop.opening);const choices=node('div','','choice');a.append(choices);
+ stop.calls.forEach((c,n)=>{const el=button(choices,c.who,()=>{s.selected=n;s.dials=[0,0,0];change('patch')});el.append(node('span',c.line))});
+ }else if(s.phase==='patch'){
+ title('Patch to '+call.to.toLowerCase());para(call.who+' is holding. Rotate the three switches to match the routing slip from left to right, then connect.');a.append(node('div','ROUTING SLIP   '+call.code.map(n=>arrows[n]).join('   ·   '),'slip'));
+ const rack=node('div','','wires');a.append(rack);s.dials.forEach((n,j)=>{const label=()=>String.fromCharCode(65+j)+'  '+arrows[s.dials[j]];const el=button(rack,label(),()=>{s.dials[j]=(s.dials[j]+1)%4;el.textContent=label();el.setAttribute('aria-label','Switch '+String.fromCharCode(65+j)+' '+names[s.dials[j]]);tone(300+90*s.dials[j]);save()});el.setAttribute('aria-label','Switch '+String.fromCharCode(65+j)+' '+names[n])});
+ button(b,'Connect',()=>{if(call.code.every((n,j)=>n===s.dials[j])){tone(720);change('heard')}else{$('msg').textContent='Open circuit. Check switch '+String.fromCharCode(65+call.code.findIndex((n,j)=>n!==s.dials[j]))+'.';tone(130)}},'primary');button(b,'Back to callers',()=>change('choose'));
+ }else if(s.phase==='heard'){
+ title('You’re through.');para(call.talk);a.append(node('div',call.log,'slip'));button(b,'Release line and depart',()=>{s.picks.push(s.selected);s.selected=0;change(s.picks.length===3?'final':'choose')},'primary');
+ }else if(s.phase==='final'){
+ title('The driver rings you.');para('“I can hold here or take the uphill spur. You’ve heard the voices. Which way?” The pencil on your desk rolls toward the river.');const c=node('div','','choice');a.append(c);
+ for(const [id,label,detail] of [['hold','Hold at the ferry steps',s.picks[2]===0?'A green lamp is already crossing the water.':'Someone will have to fetch the ferry.'],['spur','Take the uphill spur',s.picks[1]===1?'The watchman has lit the siding.':'A white sheet marks the climb above the siding.']]){button(c,label,()=>{s.ending=id;change('end')}).append(node('span',detail))}
+ }else{
+ const [first,second,third]=s.picks,hold=s.ending==='hold';
+ title(hold?(third===0?'The green lamp':'Names at first light'):(second===1?'Breakfast at the mill':'A sheet on the hillside'));
+ para(hold?(third===0?'Salim’s daughter brings the launch alongside the steps. The passengers pass the blue-socked baby down first. By the time the river reaches the lowest stair, the last carriage is empty.':'The driver ticks off Uma’s list by matchlight while a porter goes for the boat. The passengers spend a wet hour on the carriage roofs. At first light the porter returns with two fishing skiffs.'):(second===1?'The mill lamps come into sight one by one. The watchman waves the train in with a frying pan. By dawn the mill yard smells of tea and wet blankets.':'The spur ends at a bank of weeds. Above them hangs Ira’s white sheet. Her sister holds a lamp on the steps until the last passenger reaches the cottages.'));
+ para(first===0?'Jo falls asleep with his cheek against Mina’s dented tiffin. In the morning there is a round mark on his face. He insists it is the moon.':'Dev finds the bridge keeper sitting uphill with his dog asleep on his boots. They argue over whose reading was right, then split a guava with a pocketknife.');
+ if(hold)para(second===0?'On the ridge, Ira’s sister keeps the sheet out until she can count the boats back in.':'The mill watchman brings his lamps down to the landing. For months afterwards Benu calls him the harbourmaster.');
+ else para(third===0?'The launch collects the abandoned mail sacks. Three days later a damp birthday card arrives with a green thumbprint beside the stamp.':'Uma folds the driver’s pencilled list into her purse. Every name is ticked. She keeps it longer than her ticket.');
+ a.append(node('div','END OF SHIFT  /  03:52','slip'));button(b,'Work another night',()=>{s=fresh();change('choose')},'primary');
+ }
+}
+const ctx=document.querySelector('canvas').getContext('2d');
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function draw(time=0){
+ const t=still?0:time/1000,stage=s.picks.length,dawn=s.phase==='end';
+ const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.floor(x),Math.floor(y),w,h)};
+ const poly=(pts,c)=>{ctx.fillStyle=c;ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill()};
+ const sky=ctx.createLinearGradient(0,0,0,81);sky.addColorStop(0,dawn?'#545369':'#142637');sky.addColorStop(1,dawn?'#e4ae88':['#657179','#566877','#667077','#63777b'][stage]);ctx.fillStyle=sky;ctx.fillRect(0,0,420,112);
+ rect(315,13,9,9,dawn?'#ffd29b':'#c8cdc1');for(let x=0;x<420;x+=2){const h=52+Math.sin(x/43+stage)*8+Math.sin(x/19)*4;rect(x,h,2,80,'#344953')}
+ rect(0,73,420,39,dawn?'#77757b':'#344956');
+ for(let n=0;n<35;n++)rect((n*73+t*(n%3+1))%423,76+n*7%29,4+n%13,1,'#71817e');
+ for(let n=0;n<6;n++){let x=(35+n*81+stage*19)%420,y=64+n%3*3;rect(x,y,18,11,'#283a40');poly([[x-3,y],[x+7,y-8],[x+20,y]],'#27343a');rect(x+4,y+3,3,4,'#f2bb74')}
+ if(stage===1){rect(300,40,10,35,'#344047');rect(296,38,17,4,'#28373b')}
+ if(stage>=2){rect(262+Math.sin(t)*2,87,24,3,'#192d35');rect(269+Math.sin(t)*2,83,4,3,'#96dac2')}
+ rect(0,102,420,4,'#1d2c32');for(let x=4;x<420;x+=29)rect(x,104,4,8,'#22333a');
+ const trainX=67+Math.sin(t*.33)*4;for(let j=0;j<3;j++){const x=trainX+j*64;rect(x,79,61,19,'#8e5849');rect(x+2,77,57,3,'#23353c');rect(x,91,61,2,'#d99d65');for(let k=0;k<7;k++)rect(x+4+k*8,82,5,6,k%3===1?'#354d56':'#f4c881');for(let k=0;k<2;k++)rect(x+8+k*39,98,8,4,'#18262c')}
+ const x=trainX+193;poly([[x,82],[x+24,82],[x+38,91],[x+38,98],[x,98]],'#a66c4e');rect(x+2,84,12,6,'#f7c884');rect(x+33,91,6,3,'#ffe7ac');rect(x+3,98,29,4,'#19282e');
+ if(!dawn){ctx.strokeStyle='#b5d1cf55';ctx.lineWidth=.55;ctx.beginPath();for(let n=0;n<66;n++){let x=(n*83-t*34)%430,y=(n*29+t*64)%122;ctx.moveTo(x,y);ctx.lineTo(x-3,y+7)}ctx.stroke()}
+}
+render();
+let last=0;function animate(ms){if(ms-last>75){draw(ms);last=ms}requestAnimationFrame(animate)}if(!still)requestAnimationFrame(animate);
+</script></body></html>
